@@ -1,42 +1,53 @@
-# Ek C · Sunum Akışı — NullForge (10 dakika + sorular)
+# Ek C · Sunum — NullForge (10 dakika + sorular)
 
-> Sunum dosyasını (PowerPoint/slayt) bu iskeletten üret. Her satır ~1 slayt.
+> Sunulabilir PowerPoint hazır: **`docs/NullForge-Sunum.pptx`** (12 slayt, koyu/turuncu
+> NullForge teması). Bu dosya aşağıdaki akışın birebir karşılığıdır; slaytları buradan
+> düzenleyebilir veya genişletebilirsin. Aşağısı konuşma notu / akış özetidir.
 
-## 1 dk — Olayın hikâyesi
-- "Aralık 2021: tek bir metin satırı, milyonlarca sunucuda uzaktan kod çalıştırdı."
-- Log4Shell nedir, kimi etkiledi (CVSS 10.0, internet ölçeğinde tarama).
+## Slayt akışı (12 slayt)
 
-## 2 dk — Saldırının anatomisi + ATT&CK
-- Akış: `${jndi:ldap://...}` → JNDI lookup → giden LDAP → uzak sınıf → RCE.
-- ATT&CK: T1190 (Initial Access) → T1059 (Execution) → T1105 (C2).
-- "Saldırgan 2 yerde iz bırakır: **girişte** payload, **çıkışta** callback."
+| # | Slayt | Mesaj |
+|---|-------|-------|
+| 1 | **Kapak** | NullForge — 5 gerçek siber olay için tespit motoru |
+| 2 | **Özet** | 5 olay · 16 kural · 326 bulgu · 0 yanlış pozitif · 18/18 test · 1 canlı lab |
+| 3 | **Kapsam** | Log4Shell (2021) · Equifax (2017) · Mirai (2016) · Colonial (2021) · Heartbleed (2014) |
+| 4 | **Mimari** | Log/pcap → kurallar → JSON alarm (6 alan) → NullForge paneli · hepsi saf Python |
+| 5 | **Yöntem** | Üç kural türü: imza + davranış + eşik (olay başına ≥3, en az 1 imza + 1 davranış) |
+| 6 | **Referans olay** | Log4Shell anatomisi + ATT&CK (T1190→T1059→T1105), "girişte payload / çıkışta callback" |
+| 7 | **Sonuçlar** | Olay başına bulgu grafiği + 326 toplam / 0 yanlış pozitif |
+| 8 | **Demo** | Canlı akış + gerçek lab kanıtı (9 CRITICAL callback alarmı) |
+| 9 | **Atlatma günü** | 2 zayıf nokta (standart dışı port, yavaş tarama) + v2 yaması |
+| 10 | **Savunma** | "Ben orada olsaydım" + 3 kalıcı öneri (güncelle / gideni kıs / sürekli izle) |
+| 11 | **Doğrulama** | 18/18 test · seed=1337 tekrarlanabilir veri · canlı Docker |
+| 12 | **Kapanış** | Özet + GitHub linki + sorular |
 
-## 4 dk — CANLI DEMO (en kritik bölüm)
-1. `docker compose up -d` → lab ayakta (veya hazır ekran).
-2. `.\lab\attack_replay.ps1` → saldırıyı izole hedefte çalıştır.
-3. **NullForge panelini aç** (`python nullforge_gui.py`), örnek/lab verisini yükle,
-   **Taramayı Başlat** → sayaçlar dolar, tabloda 4 kural, sağda kanıt paneli.
-4. Temiz veriyi yükle → **0 alarm** göster (yanlış pozitif yok).
-> Yedek: İnternet/Docker sorun çıkarırsa `--pretty` komut çıktısı ve
-> `python tests\test_detector.py` (9/9) ekranı demo olarak yeterli.
+## Zaman planı (~10 dk)
 
-## 2 dk — Atlatma günü
-- Hangi 2 noktada atlatıldım (standart dışı port, yavaş tarama) ve **neden**.
-- v2 yaması: davranışsal beyaz liste + burst'ü zenginleştirici yapma.
-- Mesaj: "Atlatılmak değil, atlatmayı analiz edip kapatmak önemli."
+- **1 dk** — Olayın hikâyesi (slayt 1–3): "Aralık 2021, tek metin satırı milyonlarca sunucuda RCE."
+- **2 dk** — Saldırı anatomisi + ATT&CK (slayt 4–6).
+- **4 dk — CANLI DEMO (en kritik, slayt 7–8):**
+  1. `docker compose up -d` → lab ayakta (veya hazır ekran).
+  2. `.\lab\attack_replay.ps1` → saldırıyı izole hedefte çalıştır.
+  3. **NullForge panelini aç** (`python nullforge_gui.py`), örnek/lab verisini yükle,
+     **Taramayı Başlat** → sayaçlar dolar, tabloda kurallar, sağda kanıt + önerilen aksiyon.
+  4. Temiz veriyi yükle → **0 alarm** göster (yanlış pozitif yok).
+  > Yedek: Docker sorun çıkarırsa `--pretty` komut çıktısı ve
+  > `python -m pytest -q` (18/18) ekranı demo olarak yeterli.
+- **2 dk** — Atlatma günü (slayt 9).
+- **1 dk** — "Ben orada olsaydım" + öneriler (slayt 10).
+- **+5 dk** — Eğitmen soruları → `docs/hoca-sorulari.md`.
 
-## 1 dk — "Ben orada olsaydım…"
-- "Saldırıyı 1. adımda, callback olmadan durdururdum."
-- Kuruma 3 kalıcı öneri (güncelle / giden bağlantıyı kıs / sürekli izle).
+## Çoklu olay turu (demo içinde, hızlı)
 
-## +5 dk — Eğitmen soruları
-- Kodun herhangi bir bölümü sorulabilir → `docs/hoca-sorulari.md`'yi çalış.
+Panelde sol bardan her olayı seçip örnek veriyi yükleyerek 10–15 saniyede göster:
+Log4Shell **112**, Equifax **29**, Mirai **139**, Colonial **14**, Heartbleed **32** bulgu;
+her olayın temiz verisinde **0**.
 
 ---
 
 ### Demo öncesi kontrol listesi
-- [ ] Docker Desktop açık, imajlar çekilmiş (`docker compose pull`).
+- [ ] Docker Desktop açık, imajlar hazır (`docker compose up -d` bir kez denendi).
 - [ ] `python nullforge_gui.py` bir kez test edildi.
-- [ ] `python tests\test_detector.py` → 9/9 PASS.
-- [ ] Yedek ekran görüntüleri hazır (internet kesilirse).
-- [ ] GitHub deposu güncel ve link sunumda.
+- [ ] `python -m pytest -q` → 18/18 PASS.
+- [ ] `docs/NullForge-Sunum.pptx` açılıyor, yedek ekran görüntüleri hazır.
+- [ ] GitHub deposu güncel ve link sunumda (kapanış slaytında).
