@@ -5,7 +5,8 @@
 
 ## Örnek veri seti üzerindeki sonuç
 
-`attack_access.log` + `attack_conn.log` taranınca üretilen **15 alarm**:
+`attack_access.log` + `attack_conn.log` (gerçekçi hacim: ~319 istek, çoğu iyi
+huylu) taranınca üretilen **112 alarm** (imza 26, gizleme 73, tarama 6, callback 7):
 
 | Saldırı adımı (payload türü) | Yakalayan kural | Önem | Yakalanma anı |
 |------------------------------|-----------------|------|----------------|
@@ -27,7 +28,7 @@ bağımsız doğruluyor.
 
 | Veri seti | Üretilen alarm | Beklenen | Sonuç |
 |-----------|----------------|----------|-------|
-| attack (saldırılı) | 15 | > 0, 4 kural | ✅ Doğru pozitif |
+| attack (saldırılı) | 112 | > 0, 4 kural | ✅ Doğru pozitif |
 | clean (temiz) | 0 | 0 | ✅ Yanlış pozitif yok |
 
 Temiz veride `fiyat=${total}` gibi normal şablon ifadeleri ve `log4j güncelleme`

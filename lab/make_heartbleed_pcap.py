@@ -19,6 +19,7 @@ anomalisini pcap'ten yakalayacağız.
 from __future__ import annotations
 
 import os
+import random
 import socket
 import struct
 
@@ -68,41 +69,51 @@ def write_pcap(path: str, packets: list[tuple[int, bytes]]) -> None:
             f.write(pkt)
 
 
+def _benign_session(pkts, base, ip, sport, n=2):
+    """Normal TLS oturumu: el sıkışma + DOĞRU uzunlukta heartbeat'ler (alarm YOK)."""
+    pkts.append((base, _eth_ip_tcp(ip, "10.0.0.5", sport, 443, handshake_stub(b"CH"))))
+    pkts.append((base, _eth_ip_tcp("10.0.0.5", ip, 443, sport, handshake_stub(b"SH"))))
+    for k in range(n):
+        pl = b"keepalive-%02d" % k
+        pkts.append((base + 30 + k * 120,
+                     _eth_ip_tcp(ip, "10.0.0.5", sport, 443,
+                                 heartbeat(declared_len=len(pl), payload=pl))))
+
+
 def build_attack(path: str) -> None:
-    base = 1396915200  # 2014-04-08 00:00:00 UTC (Heartbleed günü)
+    """Gerçekçi: iyi huylu TLS oturumları + birden çok saldırgan akışı."""
+    rng = random.Random(7)
+    base = 1396915200  # 2014-04-08 (Heartbleed günü)
     pkts = []
-    # Flow A — tarayıcı: EL SIKIŞMA YOK, dogrudan heartbeat (pre-handshake)
-    pkts.append((base + 1,
-                 _eth_ip_tcp("198.51.100.200", "10.0.0.5", 50001, 443,
-                             heartbeat(declared_len=40, payload=b"A" * 40))))
-    # Flow B — saldırgan: el sıkışma + ardından 5 OVERSIZED heartbeat (flood)
-    pkts.append((base + 10,
-                 _eth_ip_tcp("203.0.113.66", "10.0.0.5", 50010, 443, handshake_stub(b"CH"))))
-    pkts.append((base + 11,
-                 _eth_ip_tcp("10.0.0.5", "203.0.113.66", 443, 50010, handshake_stub(b"SH"))))
-    for i in range(5):
-        pkts.append((base + 12 + i * 3,
-                     _eth_ip_tcp("203.0.113.66", "10.0.0.5", 50010, 443,
-                                 heartbeat(declared_len=0x4000, payload=b""))))  # 16384 > ~16
+    # İyi huylu arka plan oturumları (alarm uretmemeli)
+    for ci, ip in enumerate(["198.51.100.10", "198.51.100.11", "203.0.113.20", "192.0.2.15"]):
+        _benign_session(pkts, base + ci, ip, 51000 + ci, n=2)
+    # Tarayıcılar — EL SIKIŞMA YOK, dogrudan heartbeat (pre-handshake)
+    for si, ip in enumerate(["198.51.100.200", "45.33.12.9"]):
+        pkts.append((base + 1 + si,
+                     _eth_ip_tcp(ip, "10.0.0.5", 50001 + si, 443,
+                                 heartbeat(declared_len=40, payload=b"A" * 40))))
+    # Saldırgan akışları — el sıkışma + çok sayıda OVERSIZED heartbeat (flood)
+    for ai, ip in enumerate(["203.0.113.66", "91.219.236.5", "185.220.101.9", "94.102.49.190"]):
+        sp = 50010 + ai
+        t0 = base + 5 + ai * 4
+        pkts.append((t0, _eth_ip_tcp(ip, "10.0.0.5", sp, 443, handshake_stub(b"CH"))))
+        pkts.append((t0 + 1, _eth_ip_tcp("10.0.0.5", ip, 443, sp, handshake_stub(b"SH"))))
+        for k in range(rng.randint(5, 9)):
+            pkts.append((t0 + 2 + k * 3,
+                         _eth_ip_tcp(ip, "10.0.0.5", sp, 443,
+                                     heartbeat(declared_len=0x4000, payload=b""))))  # 16384 >> gerçek
+    pkts.sort(key=lambda x: x[0])
     write_pcap(path, pkts)
 
 
 def build_clean(path: str) -> None:
     base = 1396915200
     pkts = []
-    # Normal TLS oturumu: el sıkışma + ölçülü, DOĞRU uzunlukta heartbeat'ler
-    pkts.append((base + 1,
-                 _eth_ip_tcp("198.51.100.21", "10.0.0.5", 51000, 443, handshake_stub(b"CH"))))
-    pkts.append((base + 2,
-                 _eth_ip_tcp("10.0.0.5", "198.51.100.21", 443, 51000, handshake_stub(b"SH"))))
-    payload = b"keepalive-01"
-    pkts.append((base + 30,
-                 _eth_ip_tcp("198.51.100.21", "10.0.0.5", 51000, 443,
-                             heartbeat(declared_len=len(payload), payload=payload))))
-    payload2 = b"keepalive-02"
-    pkts.append((base + 120,
-                 _eth_ip_tcp("198.51.100.21", "10.0.0.5", 51000, 443,
-                             heartbeat(declared_len=len(payload2), payload=payload2))))
+    # Yalnızca normal TLS oturumları (alarm YOK)
+    for ci, ip in enumerate(["198.51.100.21", "198.51.100.22", "203.0.113.30", "192.0.2.40"]):
+        _benign_session(pkts, base + ci, ip, 51000 + ci, n=3)
+    pkts.sort(key=lambda x: x[0])
     write_pcap(path, pkts)
 
 

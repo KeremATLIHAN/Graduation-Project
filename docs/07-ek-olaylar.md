@@ -24,7 +24,7 @@ saldırganlar aylarca kaldı, ~147 milyon kişinin verisi sızdı.
 | `web_process_exec` | Davranış | T1059 | java/tomcat sürecinden shell/komut (whoami, /etc/passwd…) |
 
 **Çalıştır:** `python equifax_detector.py --input sample_data/equifax_requests.log --proc sample_data/equifax_proc.log --pretty`
-**Sonuç:** saldırılı → 8 alarm (3 kural), temiz → 0.
+**Sonuç:** saldırılı → 29 alarm (3 kural), temiz → 0.
 
 **"O gün orada olsaydım":** OGNL imzasını ilk istekte yakalar, yaması uygulanmamış
 olsa bile sömürüyü komut çalışmadan görürdüm. Kalıcı önlem: Struts güncelleme +
@@ -49,7 +49,7 @@ KULLANILMADI; yalnızca auth logu izleri tespit edilir.)
 | `post_login_download` | Davranış | T1105 | Başarılı giriş sonrası `wget/busybox/.sh` indirme |
 
 **Çalıştır:** `python mirai_detector.py --input sample_data/mirai_telnet.log --pretty`
-**Sonuç:** saldırılı → 13 alarm (3 kural), temiz → 0.
+**Sonuç:** saldırılı → 139 alarm (3 kural), temiz → 0.
 
 **"O gün orada olsaydım":** Brute force eşiğinde ve ilk varsayılan-parola
 denemesinde yakalar, cihaz ele geçmeden alarm üretirdim. Kalıcı önlem: varsayılan
@@ -73,7 +73,7 @@ ABD doğu kıyısında yakıt dağıtımı günlerce aksadı. (Fidye aşaması s
 | `dormant_account_active` | Davranış | T1078 | Uzun süredir atıl hesabın aniden aktifleşmesi |
 
 **Çalıştır:** `python colonial_detector.py --input sample_data/colonial_auth.log --pretty`
-**Sonuç:** saldırılı → 5 alarm (3 kural), temiz → 0.
+**Sonuç:** saldırılı → 14 alarm (3 kural), temiz → 0.
 
 **"O gün orada olsaydım":** Atıl hesabın gece + ofis dışı IP'den, başarısız
 denemeler ardından girişini anında şüpheli işaretlerdim. Kalıcı önlem: MFA
@@ -104,7 +104,7 @@ Python** ile pcap'i çözer: Ethernet → IPv4 → TCP → TLS kayıt → Heartb
 
 **Örnek pcap üret:** `python lab/make_heartbleed_pcap.py`
 **Çalıştır:** `python heartbleed_detector.py --input sample_data/heartbleed_attack.pcap --pretty`
-**Sonuç:** saldırılı → 7 alarm (3 kural), temiz → 0.
+**Sonuç:** saldırılı → 32 alarm (3 kural), temiz → 0.
 
 **"O gün orada olsaydım":** Bildirilen uzunluğun gerçek yükü aştığı ilk
 heartbeat'te alarm verir, sunucu belleği sızmadan keserdim. Kalıcı önlem:

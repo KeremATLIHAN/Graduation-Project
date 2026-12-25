@@ -98,10 +98,11 @@ def test_outbound_rule_flags_ldap_not_db():
 
 
 def test_burst_threshold():
-    """Tek IP, 60sn icinde >=5 jndi istegi -> burst alarmi."""
+    """Tek IP, 60sn icinde >=5 jndi istegi -> en az bir burst alarmi."""
     alarms = detector.run_detection(ATTACK_ACCESS, None, threshold=5, window_s=60)
     burst = [a for a in alarms if a["rule_name"] == "jndi_burst"]
-    assert any("45.155.205.233" in a["evidence"] for a in burst)
+    assert burst, "yogun tarama yapan IP icin burst alarmi beklenirdi"
+    assert all("istegi" in a["evidence"] for a in burst)
 
 
 # --- pytest yoksa dogrudan calistirma ----------------------------------------

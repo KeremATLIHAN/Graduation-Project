@@ -40,6 +40,24 @@ Her detektör ≥3 kural (en az 1 imza + en az 1 davranış/eşik) ve aynı 6 al
 JSON alarm formatını üretir. Ayrıntı: `docs/07-ek-olaylar.md`.
 Aşağıdaki bölümler referans olay **Log4Shell**'i ayrıntılı anlatır.
 
+### Gerçekçi veri ve sonuçlar
+
+Veri setleri oyuncak örnek değil; `lab/generate_datasets.py` (tohum=1337,
+tekrarlanabilir) ile üretilen, **çoğunlukla iyi huylu arka plan trafiği içine
+gömülü gerçek saldırı kampanyalarıdır**. Ölçülen sonuç:
+
+| Olay | Girdi | Bulgu | Yanlış pozitif (temiz) |
+|------|-------|-------|------------------------|
+| Log4Shell | 319 istek | 112 | 0 |
+| Equifax | 159 istek | 29 | 0 |
+| Mirai | 170 olay | 139 | 0 |
+| Colonial | 91 olay | 14 | 0 |
+| Heartbleed | pcap | 32 | 0 |
+| **Toplam** | | **326** | **0** |
+
+Tam rapor: `docs/08-sonuc-raporu.md`. Veriyi yeniden üretmek için:
+`python lab/generate_datasets.py` ve `python lab/make_heartbleed_pcap.py`.
+
 ---
 
 ## 1. Araç ne yapar?
@@ -192,6 +210,7 @@ cyberlab_final/
 │   ├── fake_ldap_listener.py   # pasif LDAP/RMI gözlemcisi
 │   ├── attack_replay.ps1 / .sh # izole hedefte saldırı replay
 │   ├── make_heartbleed_pcap.py # örnek .pcap üretici (saf Python)
+│   ├── generate_datasets.py    # gerçekçi veri seti üretici (seed=1337)
 │   └── out/                    # üretilen conn.log (git'e girmez)
 ├── sample_data/                # her olay için saldırılı + temiz veri
 │   ├── attack_access.log / attack_conn.log + clean_*  (Log4Shell)
@@ -207,6 +226,7 @@ cyberlab_final/
     ├── 04-atlatma-oz-degerlendirme.md
     ├── 05-EkB-final-rapor.md
     ├── 06-sunum.md
-    ├── 07-ek-olaylar.md        # Equifax/Mirai/Colonial analizleri
+    ├── 07-ek-olaylar.md        # Equifax/Mirai/Colonial/Heartbleed analizleri
+    ├── 08-sonuc-raporu.md      # ölçülen sonuçlar (326 bulgu, 0 yanlış pozitif)
     └── hoca-sorulari.md
 ```

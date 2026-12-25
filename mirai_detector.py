@@ -43,14 +43,23 @@ EVENT = {
     "secondary_label": "(kullanılmıyor)",
 }
 
-# Bilinen Mirai varsayilan kimlik ciftleri (kamuya acik liste - ozet).
+# Mirai'nin GERCEK varsayilan kimlik tablosu (kamuya acik kaynak kodundan,
+# scanner.c icindeki liste). Botnet bu ciftleri telnet'te deniyordu.
 DEFAULT_CREDS = {
-    ("root", "xc3511"), ("root", "vizxv"), ("root", "admin"),
-    ("admin", "admin"), ("root", "888888"), ("root", "default"),
-    ("root", "root"), ("root", "123456"), ("admin", "password"),
-    ("root", "54321"), ("support", "support"), ("admin", ""),
-    ("guest", "guest"), ("root", "juantech"), ("admin", "1234"),
-    ("root", "12345"), ("user", "user"), ("root", "pass"),
+    ("root", "xc3511"), ("root", "vizxv"), ("root", "admin"), ("admin", "admin"),
+    ("root", "888888"), ("root", "xmhdipc"), ("root", "default"), ("root", "juantech"),
+    ("root", "123456"), ("root", "54321"), ("support", "support"), ("root", ""),
+    ("admin", "password"), ("root", "root"), ("root", "12345"), ("user", "user"),
+    ("admin", ""), ("root", "pass"), ("admin", "admin1234"), ("root", "1111"),
+    ("admin", "smcadmin"), ("admin", "1111"), ("root", "666666"), ("root", "password"),
+    ("root", "1234"), ("root", "klv123"), ("Administrator", "admin"), ("service", "service"),
+    ("supervisor", "supervisor"), ("guest", "guest"), ("guest", "12345"), ("admin1", "password"),
+    ("administrator", "1234"), ("666666", "666666"), ("888888", "888888"), ("ubnt", "ubnt"),
+    ("root", "klv1234"), ("root", "Zte521"), ("root", "hi3518"), ("root", "jvbzd"),
+    ("root", "anko"), ("root", "zlxx."), ("root", "7ujMko0vizxv"), ("root", "7ujMko0admin"),
+    ("root", "system"), ("root", "ikwb"), ("root", "dreambox"), ("root", "realtek"),
+    ("admin", "1234"), ("admin", "12345"), ("admin", "54321"), ("admin", "123456"),
+    ("admin", "pass"), ("admin", "meinsm"), ("tech", "tech"), ("mother", "fucker"),
 }
 
 # Basarili giris sonrasi indirme/calistirma belirtecleri
