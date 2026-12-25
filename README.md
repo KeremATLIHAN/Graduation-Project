@@ -1,12 +1,14 @@
-# NullForge — Log4Shell Tespit Aracı
+# NullForge — Çok Olaylı Tespit Aracı
 
 > *Break assumptions. Forge resilience.*
 > Geri Dön ve Durdur · Bireysel Bitirme Projesi
 
-**Olay:** Log4Shell · CVE-2021-44228 · Apache Log4j 2 · Aralık 2021
-**ATT&CK:** T1190 — Exploit Public-Facing Application
+**Olaylar:** Log4Shell · Equifax · Mirai · Colonial Pipeline · Heartbleed (5 gerçek olay)
+**ATT&CK:** T1190, T1059, T1110, T1078(.001), T1105, T1133
 **Tür:** Purple team / tespit mühendisliği · izole laboratuvar
-**Dil:** Python 3.10+ (yalnızca standart kütüphane)
+**Dil:** Python 3.10+ (yalnızca standart kütüphane; arayüz için PySide6)
+
+![NullForge paneli](docs/img/panel.jpg)
 
 > ⚠️ **Etik çerçeve:** Bu depodaki tüm saldırı adımları yalnızca **izole,
 > internete kapalı bir Docker laboratuvarında** ve kendi kurduğunuz hedeflere
@@ -16,7 +18,7 @@
 
 ---
 
-## 0. Kapsam — 4 olay, tek panel
+## 0. Kapsam — 5 olay, tek panel
 
 NullForge, yönergedeki olay kartlarının **beşini de** (tümünü) aynı tespit
 çerçevesinde kapsar. Her olayın kendi detektörü, örnek verisi ve testleri vardır;
@@ -57,6 +59,18 @@ gömülü gerçek saldırı kampanyalarıdır**. Ölçülen sonuç:
 
 Tam rapor: `docs/08-sonuc-raporu.md`. Veriyi yeniden üretmek için:
 `python lab/generate_datasets.py` ve `python lab/make_heartbleed_pcap.py`.
+
+Beş olayı tek komutla çalıştırıp özetlemek (ve temiz=0 kontrolü) için:
+
+```powershell
+python run_all.py --rules
+```
+
+### Sonuç grafiği ve sunum
+
+![Olay başına bulgu](docs/img/deck-sonuc.png)
+
+12 slaytlık sunum: `docs/NullForge-Sunum.pptx` (akış: `docs/06-sunum.md`).
 
 ---
 
@@ -113,7 +127,7 @@ python detector.py --input sample_data\attack_access.log --out alarms.json
 ```powershell
 python -m pytest -v              # pytest varsa (tum olaylar)
 python tests\test_detector.py    # pytest yoksa: Log4Shell (9 test)
-python tests\test_events.py      # pytest yoksa: Equifax/Mirai/Colonial (7 test)
+python tests\test_events.py      # pytest yoksa: Equifax/Mirai/Colonial/Heartbleed (9 test)
 ```
 
 Beklenen: **18/18 test geçer** (9 Log4Shell + 9 ek olay). Her olayda saldırılı
@@ -201,8 +215,9 @@ cyberlab_final/
 ├── mirai_detector.py           # Mirai / telnet botnet (3 kural)
 ├── colonial_detector.py        # Colonial / VPN valid accounts (3 kural)
 ├── heartbleed_detector.py      # Heartbleed / TLS pcap (3 kural, saf Python)
-├── nfcore.py                   # ortak çekirdek (Alarm, yükleyici, çıktı)
-├── nullforge_gui.py            # NullForge PySide6 paneli (4 olay seçici)
+├── nfcore.py                   # ortak çekirdek (Alarm, yükleyici, çıktı, hata sarmalayıcı)
+├── nullforge_gui.py            # NullForge PySide6 paneli (5 olay seçici)
+├── run_all.py                  # beş olayı tek komutla çalıştır + özetle
 ├── requirements.txt
 ├── docker-compose.yml          # izole lab
 ├── lab/
@@ -218,7 +233,7 @@ cyberlab_final/
 │   └── heartbleed_attack.pcap / heartbleed_clean.pcap  (pcap)
 ├── tests/
 │   ├── test_detector.py        # Log4Shell (9 test)
-│   └── test_events.py          # Equifax/Mirai/Colonial (7 test)
+│   └── test_events.py          # Equifax/Mirai/Colonial/Heartbleed (9 test)
 └── docs/
     ├── 01-EkA-olay-analizi.md
     ├── 02-tasarim-ve-mimari.md
@@ -228,5 +243,7 @@ cyberlab_final/
     ├── 06-sunum.md
     ├── 07-ek-olaylar.md        # Equifax/Mirai/Colonial/Heartbleed analizleri
     ├── 08-sonuc-raporu.md      # ölçülen sonuçlar (326 bulgu, 0 yanlış pozitif)
+    ├── NullForge-Sunum.pptx    # 12 slaytlık sunum
+    ├── img/                    # panel + sunum ekran görüntüleri
     └── hoca-sorulari.md
 ```

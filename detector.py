@@ -290,21 +290,19 @@ def rule_jndi_burst(records: list[dict], source: str,
                 pass
         if len(recs) < threshold:
             continue
-        # kayan pencere: herhangi window_s icinde threshold'u asan var mi
+        # kayan pencere: herhangi window_s icinde EN FAZLA kac istek dustu?
         times.sort()
-        triggered = False
+        peak = 0  # pencere icindeki en yuksek istek sayisi
         if times:
             for i in range(len(times)):
                 j = i
                 while j < len(times) and (times[j] - times[i]).total_seconds() <= window_s:
                     j += 1
-                if (j - i) >= threshold:
-                    triggered = True
-                    break
+                peak = max(peak, j - i)
         else:
             # zaman cozulemediyse yalin sayiya bak
-            triggered = len(recs) >= threshold
-        if triggered:
+            peak = len(recs)
+        if peak >= threshold:
             alarms.append(Alarm(
                 timestamp=recs[0]["timestamp"],
                 source=f"{source} (toplu)",
@@ -312,8 +310,8 @@ def rule_jndi_burst(records: list[dict], source: str,
                 attack_technique="T1190",
                 severity="medium",
                 evidence=(
-                    f"src_ip={ip} {len(recs)} jndi istegi "
-                    f"<= {window_s}s icinde (esik={threshold})"
+                    f"src_ip={ip} {window_s}s penceresinde en fazla {peak} jndi istegi "
+                    f"(toplam {len(recs)}, esik={threshold})"
                 ),
             ))
     return alarms
