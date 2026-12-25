@@ -13,3 +13,6 @@ alarms.json
 # Editor
 .vscode/
 .idea/
+
+# Uretilen alarm ciktilari
+*_alarms.json

@@ -1,369 +1,334 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-nullforge_gui.py — NullForge · Log4Shell Tespit Paneli (PySide6)
+nullforge_gui.py — NullForge · Çok Olaylı Tespit Paneli (PySide6)
 ================================================================
-Bu arayuz, detector.py icindeki SAVUNMA amacli tespit motorunu gorsel bir
-panele baglar. Hicbir saldiri yapmaz; yalnizca log dosyalarini okuyup
-detector.run_detection() ile alarm uretir ve NullForge temasinda gosterir.
+Bu arayuz 4 SAVUNMA detektorunu tek panelde toplar:
+  - Log4Shell  (detector.py)
+  - Equifax    (equifax_detector.py)
+  - Mirai      (mirai_detector.py)
+  - Colonial   (colonial_detector.py)
+
+Hicbir saldiri yapmaz; log dosyalarini okuyup ilgili olayin run_detection()
+fonksiyonuyla JSON alarm uretir ve NullForge temasinda gosterir.
+
+Sol bar = OLAY SECICI. Secilen olaya gore giris alanlari ve detektor degisir.
 
 Calistirma:
     pip install PySide6
     python nullforge_gui.py
-
-Tasarim: koyu zemin + turuncu/lava vurgu (NullForge kurumsal kimligi).
 """
-
 from __future__ import annotations
 
 import json
 import os
 import sys
+from collections import Counter
 
-from PySide6.QtCore import Qt, QSize
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QBrush, QPixmap, QLinearGradient
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QLabel, QPushButton, QFrame,
     QHBoxLayout, QVBoxLayout, QGridLayout, QFileDialog, QTableWidget,
-    QTableWidgetItem, QHeaderView, QTextEdit, QLineEdit, QSizePolicy,
+    QTableWidgetItem, QHeaderView, QTextEdit, QLineEdit,
     QAbstractItemView, QMessageBox,
 )
 
-# Ayni klasordeki tespit motorunu import et
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
-import detector  # noqa: E402
 
+# 4 olayin detektor modulleri
+import detector            # Log4Shell
+import equifax_detector
+import mirai_detector
+import colonial_detector
 
-# ---------------------------------------------------------------------------
-# Renk paleti (mockup'tan)
-# ---------------------------------------------------------------------------
-BG        = "#0c0e12"   # ana zemin
-PANEL     = "#15181e"   # kart zemini
-PANEL2    = "#1b1f27"   # ikincil kart
-BORDER    = "#262b34"
-TEXT      = "#e7eaf0"
-MUTED     = "#8a93a3"
-ACCENT    = "#ff6a1a"   # NullForge turuncu
-ACCENT2   = "#ff9142"
+SD = os.path.join(ROOT, "sample_data")
 
+# Olay kayit defteri: sol bardaki secici bunu kullanir
+EVENTS = [
+    {"key": "log4shell", "name": "Log4Shell", "cve": "CVE-2021-44228",
+     "technique": "T1190", "run": detector.run_detection,
+     "primary_label": "HTTP erişim logu", "secondary_label": "Giden bağlantı logu",
+     "has_secondary": True,
+     "samples": (os.path.join(SD, "attack_access.log"), os.path.join(SD, "attack_conn.log"))},
+    {"key": "equifax", "name": "Equifax (Struts)", "cve": "CVE-2017-5638",
+     "technique": "T1190", "run": equifax_detector.run_detection,
+     "primary_label": "İstek logu (Content-Type)", "secondary_label": "Süreç logu",
+     "has_secondary": True,
+     "samples": (os.path.join(SD, "equifax_requests.log"), os.path.join(SD, "equifax_proc.log"))},
+    {"key": "mirai", "name": "Mirai (IoT)", "cve": "Telnet botnet",
+     "technique": "T1110", "run": mirai_detector.run_detection,
+     "primary_label": "Telnet auth logu", "secondary_label": "",
+     "has_secondary": False,
+     "samples": (os.path.join(SD, "mirai_telnet.log"), None)},
+    {"key": "colonial", "name": "Colonial (VPN)", "cve": "Valid Accounts",
+     "technique": "T1078", "run": colonial_detector.run_detection,
+     "primary_label": "VPN/SSH auth logu", "secondary_label": "",
+     "has_secondary": False,
+     "samples": (os.path.join(SD, "colonial_auth.log"), None)},
+]
+
+# Tema
+BG, PANEL, PANEL2, BORDER = "#0c0e12", "#15181e", "#1b1f27", "#262b34"
+TEXT, MUTED, ACCENT, ACCENT2 = "#e7eaf0", "#8a93a3", "#ff6a1a", "#ff9142"
 SEV_STYLE = {
-    "critical": ("#3a1416", "#ff5c62"),
-    "high":     ("#3a2410", "#ff9f45"),
-    "medium":   ("#37330f", "#ffd84d"),
-    "low":      ("#102838", "#5cb3ff"),
+    "critical": ("#3a1416", "#ff5c62"), "high": ("#3a2410", "#ff9f45"),
+    "medium": ("#37330f", "#ffd84d"), "low": ("#102838", "#5cb3ff"),
 }
 RULE_LABEL = {
-    "jndi_signature":   "JNDI İmza",
-    "jndi_obfuscation": "JNDI Gizleme",
-    "jndi_burst":       "JNDI Tarama (eşik)",
-    "outbound_ldap_rmi":"Giden LDAP/RMI",
+    # Log4Shell
+    "jndi_signature": "JNDI İmza", "jndi_obfuscation": "JNDI Gizleme",
+    "jndi_burst": "JNDI Tarama (eşik)", "outbound_ldap_rmi": "Giden LDAP/RMI",
+    # Equifax
+    "ognl_signature": "OGNL İmza", "ognl_scan": "OGNL Tarama (eşik)",
+    "web_process_exec": "Web Süreç Komutu",
+    # Mirai
+    "default_creds": "Varsayılan Kimlik", "telnet_bruteforce": "Telnet Brute Force",
+    "post_login_download": "Giriş Sonrası İndirme",
+    # Colonial
+    "failed_then_success": "Başarısız→Başarılı", "offhours_or_foreign": "Gece/Ofis Dışı",
+    "dormant_account_active": "Atıl Hesap Aktif",
 }
 
 
-# ---------------------------------------------------------------------------
-# NullForge logosu (NF monogram) — basit painted pixmap
-# ---------------------------------------------------------------------------
-def make_logo(size: int = 44) -> QPixmap:
-    pm = QPixmap(size, size)
-    pm.fill(Qt.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.Antialiasing)
-    grad = QLinearGradient(0, 0, size, size)
-    grad.setColorAt(0, QColor(ACCENT))
-    grad.setColorAt(1, QColor("#ff4d00"))
-    p.setBrush(QBrush(grad))
-    p.setPen(Qt.NoPen)
+def make_logo(size=40):
+    pm = QPixmap(size, size); pm.fill(Qt.transparent)
+    p = QPainter(pm); p.setRenderHint(QPainter.Antialiasing)
+    g = QLinearGradient(0, 0, size, size)
+    g.setColorAt(0, QColor(ACCENT)); g.setColorAt(1, QColor("#ff4d00"))
+    p.setBrush(QBrush(g)); p.setPen(Qt.NoPen)
     p.drawRoundedRect(0, 0, size, size, 10, 10)
-    p.setPen(QColor("#0c0e12"))
-    f = QFont("Segoe UI", int(size * 0.42), QFont.Black)
-    p.setFont(f)
-    p.drawText(pm.rect(), Qt.AlignCenter, "NF")
-    p.end()
+    p.setPen(QColor("#0c0e12")); p.setFont(QFont("Segoe UI", int(size * 0.42), QFont.Black))
+    p.drawText(pm.rect(), Qt.AlignCenter, "NF"); p.end()
     return pm
 
 
-# ---------------------------------------------------------------------------
-# Yardimci kucuk bilesenler
-# ---------------------------------------------------------------------------
-class StatTile(QFrame):
-    """Ustteki sayac kutucugu (Toplam, Critical, High...)."""
-    def __init__(self, title: str, accent: str = MUTED):
-        super().__init__()
-        self.setObjectName("tile")
-        self.setMinimumHeight(78)
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(16, 12, 16, 12)
-        self.title = QLabel(title)
-        self.title.setStyleSheet(f"color:{MUTED}; font-size:12px; font-weight:600;")
-        self.value = QLabel("0")
-        self.value.setStyleSheet(
-            f"color:{accent}; font-size:26px; font-weight:800;")
-        lay.addWidget(self.title)
-        lay.addWidget(self.value)
-
-    def set_value(self, v):
-        self.value.setText(str(v))
-
-
-def sev_badge(text: str) -> QLabel:
+def sev_badge(text):
     bg, fg = SEV_STYLE.get(text, (PANEL2, MUTED))
-    lbl = QLabel(text.upper())
-    lbl.setAlignment(Qt.AlignCenter)
-    lbl.setStyleSheet(
-        f"background:{bg}; color:{fg}; border-radius:6px; padding:3px 8px;"
-        f"font-size:11px; font-weight:700;")
+    lbl = QLabel(text.upper()); lbl.setAlignment(Qt.AlignCenter)
+    lbl.setStyleSheet(f"background:{bg};color:{fg};border-radius:6px;padding:3px 8px;"
+                      f"font-size:11px;font-weight:700;")
     return lbl
 
 
-# ---------------------------------------------------------------------------
-# Ana pencere
-# ---------------------------------------------------------------------------
+class StatTile(QFrame):
+    def __init__(self, title, accent=MUTED):
+        super().__init__(); self.setObjectName("tile"); self.setMinimumHeight(74)
+        lay = QVBoxLayout(self); lay.setContentsMargins(16, 10, 16, 10)
+        t = QLabel(title); t.setStyleSheet(f"color:{MUTED};font-size:12px;font-weight:600;")
+        self.value = QLabel("0")
+        self.value.setStyleSheet(f"color:{accent};font-size:24px;font-weight:800;")
+        lay.addWidget(t); lay.addWidget(self.value)
+
+    def set_value(self, v): self.value.setText(str(v))
+
+
 class NullForge(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("NullForge — Log4Shell Tespit Paneli")
-        self.resize(1240, 760)
-        self.alarms: list[dict] = []
+        self.setWindowTitle("NullForge — Çok Olaylı Tespit Paneli")
+        self.resize(1300, 780)
+        self.alarms = []
+        self.active = EVENTS[0]
+        self.nav_buttons = []
 
-        central = QWidget()
-        self.setCentralWidget(central)
-        root = QHBoxLayout(central)
-        root.setContentsMargins(0, 0, 0, 0)
-        root.setSpacing(0)
-
+        central = QWidget(); self.setCentralWidget(central)
+        root = QHBoxLayout(central); root.setContentsMargins(0, 0, 0, 0); root.setSpacing(0)
         root.addWidget(self._sidebar())
         root.addWidget(self._main_area(), 1)
-
         self.setStyleSheet(self._qss())
-        self._update_stats()
+        self._select_event(0)
 
-    # ---- Sol menu --------------------------------------------------------
-    def _sidebar(self) -> QWidget:
-        bar = QFrame()
-        bar.setObjectName("sidebar")
-        bar.setFixedWidth(210)
-        lay = QVBoxLayout(bar)
-        lay.setContentsMargins(18, 20, 18, 20)
-        lay.setSpacing(6)
+    # ---- Sol bar = OLAY SECICI -------------------------------------------
+    def _sidebar(self):
+        bar = QFrame(); bar.setObjectName("sidebar"); bar.setFixedWidth(220)
+        lay = QVBoxLayout(bar); lay.setContentsMargins(16, 18, 16, 18); lay.setSpacing(6)
 
-        logo_row = QHBoxLayout()
-        logo = QLabel()
-        logo.setPixmap(make_logo(40))
+        row = QHBoxLayout()
+        logo = QLabel(); logo.setPixmap(make_logo(38))
         name = QLabel("NULLFORGE")
-        name.setStyleSheet("color:#fff; font-size:16px; font-weight:800; letter-spacing:1px;")
-        logo_row.addWidget(logo)
-        logo_row.addWidget(name)
-        logo_row.addStretch()
-        lay.addLayout(logo_row)
-        lay.addSpacing(18)
+        name.setStyleSheet("color:#fff;font-size:16px;font-weight:800;letter-spacing:1px;")
+        row.addWidget(logo); row.addWidget(name); row.addStretch()
+        lay.addLayout(row)
 
-        for i, (icon, text) in enumerate([
-            ("▣", "Dashboard"), ("◎", "Loglar"), ("⚡", "Kurallar"),
-            ("◈", "Lab"), ("⬡", "Rapor"),
-        ]):
-            b = QPushButton(f"  {icon}   {text}")
-            b.setObjectName("navActive" if i == 0 else "nav")
-            b.setCursor(Qt.PointingHandCursor)
-            b.setCheckable(True)
-            if i == 0:
-                b.setChecked(True)
+        cap = QLabel("OLAYLAR")
+        cap.setStyleSheet(f"color:{MUTED};font-size:11px;font-weight:700;letter-spacing:1px;margin-top:14px;")
+        lay.addWidget(cap)
+
+        for i, ev in enumerate(EVENTS):
+            b = QPushButton(f"  ⚡  {ev['name']}")
+            b.setObjectName("nav"); b.setCursor(Qt.PointingHandCursor); b.setCheckable(True)
+            b.clicked.connect(lambda _=False, idx=i: self._select_event(idx))
+            self.nav_buttons.append(b)
             lay.addWidget(b)
 
         lay.addStretch()
-        foot = QLabel("CVE-2021-44228\nATT&CK T1190")
-        foot.setStyleSheet(f"color:{MUTED}; font-size:11px;")
-        lay.addWidget(foot)
+        self.side_foot = QLabel("")
+        self.side_foot.setStyleSheet(f"color:{MUTED};font-size:11px;")
+        self.side_foot.setWordWrap(True)
+        lay.addWidget(self.side_foot)
         return bar
 
-    # ---- Ana alan --------------------------------------------------------
-    def _main_area(self) -> QWidget:
-        w = QFrame()
-        w.setObjectName("content")
-        outer = QVBoxLayout(w)
-        outer.setContentsMargins(22, 20, 22, 20)
-        outer.setSpacing(16)
+    def _main_area(self):
+        w = QFrame(); w.setObjectName("content")
+        outer = QVBoxLayout(w); outer.setContentsMargins(22, 18, 22, 18); outer.setSpacing(14)
 
-        # Baslik
-        head = QVBoxLayout()
         title = QLabel("NULLFORGE")
-        title.setStyleSheet("color:#fff; font-size:30px; font-weight:900; letter-spacing:4px;")
+        title.setStyleSheet("color:#fff;font-size:28px;font-weight:900;letter-spacing:4px;")
         title.setAlignment(Qt.AlignCenter)
-        tag = QLabel("Break assumptions. Forge resilience.  ·  Log4Shell Tespit Motoru")
-        tag.setStyleSheet(f"color:{MUTED}; font-size:13px;")
-        tag.setAlignment(Qt.AlignCenter)
-        head.addWidget(title)
-        head.addWidget(tag)
-        outer.addLayout(head)
+        self.subtitle = QLabel("")
+        self.subtitle.setStyleSheet(f"color:{MUTED};font-size:13px;")
+        self.subtitle.setAlignment(Qt.AlignCenter)
+        outer.addWidget(title); outer.addWidget(self.subtitle)
 
-        # Girdi karti
         outer.addWidget(self._input_card())
-
-        # Stat kutulari
         outer.addLayout(self._stats_row())
 
-        # Alt: tablo + detay
-        body = QHBoxLayout()
-        body.setSpacing(16)
+        body = QHBoxLayout(); body.setSpacing(16)
         body.addWidget(self._findings_card(), 3)
         body.addWidget(self._details_card(), 2)
         outer.addLayout(body, 1)
         return w
 
-    def _input_card(self) -> QFrame:
-        card = QFrame()
-        card.setObjectName("card")
-        lay = QGridLayout(card)
-        lay.setContentsMargins(18, 16, 18, 16)
-        lay.setHorizontalSpacing(12)
+    def _input_card(self):
+        card = QFrame(); card.setObjectName("card")
+        lay = QGridLayout(card); lay.setContentsMargins(18, 14, 18, 14); lay.setHorizontalSpacing(12)
+        self.in_head = QLabel("◉  Veri Kaynağı")
+        self.in_head.setStyleSheet(f"color:{TEXT};font-size:14px;font-weight:700;")
+        lay.addWidget(self.in_head, 0, 0, 1, 4)
 
-        head = QLabel("◉  Veri Kaynağı  (HTTP erişim logu / giden bağlantı logu)")
-        head.setStyleSheet(f"color:{TEXT}; font-size:14px; font-weight:700;")
-        lay.addWidget(head, 0, 0, 1, 4)
+        self.p_edit = QLineEdit(); self.s_edit = QLineEdit()
+        self.p_btn = QPushButton("Seç…"); self.p_btn.setObjectName("ghost")
+        self.p_btn.clicked.connect(lambda: self._pick(self.p_edit))
+        self.s_btn = QPushButton("Seç…"); self.s_btn.setObjectName("ghost")
+        self.s_btn.clicked.connect(lambda: self._pick(self.s_edit))
+        lay.addWidget(self.p_edit, 1, 0, 1, 2); lay.addWidget(self.p_btn, 1, 2)
+        lay.addWidget(self.s_edit, 2, 0, 1, 2); lay.addWidget(self.s_btn, 2, 2)
 
-        self.access_edit = QLineEdit()
-        self.access_edit.setPlaceholderText("access.log — HTTP erişim logu")
-        self.conn_edit = QLineEdit()
-        self.conn_edit.setPlaceholderText("conn.log — giden bağlantı logu (opsiyonel)")
-
-        acc_btn = QPushButton("Seç…")
-        acc_btn.setObjectName("ghost")
-        acc_btn.clicked.connect(lambda: self._pick(self.access_edit))
-        con_btn = QPushButton("Seç…")
-        con_btn.setObjectName("ghost")
-        con_btn.clicked.connect(lambda: self._pick(self.conn_edit))
-
-        lay.addWidget(self.access_edit, 1, 0, 1, 2)
-        lay.addWidget(acc_btn, 1, 2)
-        lay.addWidget(self.conn_edit, 2, 0, 1, 2)
-        lay.addWidget(con_btn, 2, 2)
-
-        sample = QPushButton("Örnek saldırı verisini yükle")
-        sample.setObjectName("ghost")
+        sample = QPushButton("Örnek saldırı verisini yükle"); sample.setObjectName("ghost")
         sample.clicked.connect(self._load_sample)
         lay.addWidget(sample, 1, 3)
-
-        self.run_btn = QPushButton("▶  Taramayı Başlat")
-        self.run_btn.setObjectName("primary")
-        self.run_btn.setCursor(Qt.PointingHandCursor)
-        self.run_btn.clicked.connect(self._run)
+        self.run_btn = QPushButton("▶  Taramayı Başlat"); self.run_btn.setObjectName("primary")
+        self.run_btn.setCursor(Qt.PointingHandCursor); self.run_btn.clicked.connect(self._run)
         lay.addWidget(self.run_btn, 2, 3)
-
-        export = QPushButton("JSON dışa aktar")
-        export.setObjectName("ghost")
-        export.clicked.connect(self._export)
-        lay.addWidget(export, 0, 3)
+        export = QPushButton("JSON dışa aktar"); export.setObjectName("ghost")
+        export.clicked.connect(self._export); lay.addWidget(export, 0, 3)
         return card
 
-    def _stats_row(self) -> QHBoxLayout:
-        row = QHBoxLayout()
-        row.setSpacing(12)
+    def _stats_row(self):
+        row = QHBoxLayout(); row.setSpacing(12)
         self.t_total = StatTile("Toplam Alarm", ACCENT)
         self.t_crit = StatTile("Critical", SEV_STYLE["critical"][1])
         self.t_high = StatTile("High", SEV_STYLE["high"][1])
         self.t_med = StatTile("Medium", SEV_STYLE["medium"][1])
         self.t_low = StatTile("Low", SEV_STYLE["low"][1])
         self.t_rules = StatTile("Tetiklenen Kural", TEXT)
-        for t in (self.t_total, self.t_crit, self.t_high,
-                  self.t_med, self.t_low, self.t_rules):
+        for t in (self.t_total, self.t_crit, self.t_high, self.t_med, self.t_low, self.t_rules):
             row.addWidget(t)
         return row
 
-    def _findings_card(self) -> QFrame:
-        card = QFrame()
-        card.setObjectName("card")
-        lay = QVBoxLayout(card)
-        lay.setContentsMargins(16, 14, 16, 14)
+    def _findings_card(self):
+        card = QFrame(); card.setObjectName("card")
+        lay = QVBoxLayout(card); lay.setContentsMargins(16, 14, 16, 14)
         self.find_head = QLabel("🐞  Bulgular (0)")
-        self.find_head.setStyleSheet(f"color:{TEXT}; font-size:15px; font-weight:700;")
+        self.find_head.setStyleSheet(f"color:{TEXT};font-size:15px;font-weight:700;")
         lay.addWidget(self.find_head)
-
         self.table = QTableWidget(0, 5)
-        self.table.setHorizontalHeaderLabels(
-            ["#", "Zaman", "Kural", "Önem", "Kaynak"])
+        self.table.setHorizontalHeaderLabels(["#", "Zaman", "Kural", "Önem", "Kaynak"])
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SingleSelection)
         self.table.setShowGrid(False)
         hh = self.table.horizontalHeader()
-        hh.setSectionResizeMode(0, QHeaderView.ResizeToContents)
-        hh.setSectionResizeMode(1, QHeaderView.ResizeToContents)
-        hh.setSectionResizeMode(2, QHeaderView.ResizeToContents)
-        hh.setSectionResizeMode(3, QHeaderView.ResizeToContents)
+        for c in range(4):
+            hh.setSectionResizeMode(c, QHeaderView.ResizeToContents)
         hh.setSectionResizeMode(4, QHeaderView.Stretch)
         self.table.itemSelectionChanged.connect(self._show_detail)
         lay.addWidget(self.table)
         return card
 
-    def _details_card(self) -> QFrame:
-        card = QFrame()
-        card.setObjectName("card")
-        lay = QVBoxLayout(card)
-        lay.setContentsMargins(16, 14, 16, 14)
-        head = QLabel("📄  Kanıt / Detay")
-        head.setStyleSheet(f"color:{TEXT}; font-size:15px; font-weight:700;")
-        lay.addWidget(head)
-
-        self.d_badge = sev_badge("low")
-        self.d_badge.setVisible(False)
-        self.d_rule = QLabel("—")
-        self.d_rule.setStyleSheet(f"color:#fff; font-size:16px; font-weight:800;")
-        brow = QHBoxLayout()
-        brow.addWidget(self.d_badge)
-        brow.addWidget(self.d_rule)
-        brow.addStretch()
+    def _details_card(self):
+        card = QFrame(); card.setObjectName("card")
+        lay = QVBoxLayout(card); lay.setContentsMargins(16, 14, 16, 14)
+        h = QLabel("📄  Kanıt / Detay")
+        h.setStyleSheet(f"color:{TEXT};font-size:15px;font-weight:700;")
+        lay.addWidget(h)
+        self.d_badge = sev_badge("low"); self.d_badge.setVisible(False)
+        self.d_rule = QLabel("—"); self.d_rule.setStyleSheet("color:#fff;font-size:16px;font-weight:800;")
+        brow = QHBoxLayout(); brow.addWidget(self.d_badge); brow.addWidget(self.d_rule); brow.addStretch()
         lay.addLayout(brow)
-
         self.d_meta = QLabel("Bir bulgu seçin.")
-        self.d_meta.setStyleSheet(f"color:{MUTED}; font-size:12px;")
-        self.d_meta.setWordWrap(True)
+        self.d_meta.setStyleSheet(f"color:{MUTED};font-size:12px;"); self.d_meta.setWordWrap(True)
         lay.addWidget(self.d_meta)
-
         ev = QLabel("Kanıt (ham kayıt)")
-        ev.setStyleSheet(f"color:{MUTED}; font-size:12px; font-weight:700; margin-top:6px;")
+        ev.setStyleSheet(f"color:{MUTED};font-size:12px;font-weight:700;margin-top:6px;")
         lay.addWidget(ev)
-        self.d_evidence = QTextEdit()
-        self.d_evidence.setReadOnly(True)
-        self.d_evidence.setObjectName("evidence")
+        self.d_evidence = QTextEdit(); self.d_evidence.setReadOnly(True); self.d_evidence.setObjectName("evidence")
         lay.addWidget(self.d_evidence, 1)
         return card
 
+    # ---- Olay secimi -----------------------------------------------------
+    def _select_event(self, idx):
+        self.active = EVENTS[idx]
+        for i, b in enumerate(self.nav_buttons):
+            b.setChecked(i == idx)
+            b.setObjectName("navActive" if i == idx else "nav")
+            b.style().unpolish(b); b.style().polish(b)
+        ev = self.active
+        self.subtitle.setText(
+            f"{ev['name']}  ·  {ev['cve']}  ·  ATT&CK {ev['technique']}  "
+            f"—  Break assumptions. Forge resilience.")
+        self.in_head.setText(f"◉  Veri Kaynağı — {ev['name']}")
+        self.p_edit.setText(""); self.p_edit.setPlaceholderText(ev["primary_label"])
+        self.s_edit.setText("")
+        has2 = ev["has_secondary"]
+        self.s_edit.setVisible(has2); self.s_btn.setVisible(has2)
+        if has2:
+            self.s_edit.setPlaceholderText(ev["secondary_label"])
+        self.side_foot.setText(f"Aktif olay:\n{ev['name']}\n{ev['cve']}")
+        self.alarms = []
+        self.table.setRowCount(0)
+        self.find_head.setText("🐞  Bulgular (0)")
+        self.d_badge.setVisible(False); self.d_rule.setText("—")
+        self.d_meta.setText("Bir bulgu seçin."); self.d_evidence.clear()
+        self._update_stats()
+
     # ---- Islevler --------------------------------------------------------
-    def _pick(self, edit: QLineEdit):
+    def _pick(self, edit):
         path, _ = QFileDialog.getOpenFileName(
-            self, "Log dosyası seç", ROOT, "Log/Metin (*.log *.txt);;Tümü (*.*)")
+            self, "Log dosyası seç", SD, "Log/Metin (*.log *.txt);;Tümü (*.*)")
         if path:
             edit.setText(path)
 
     def _load_sample(self):
-        self.access_edit.setText(os.path.join(ROOT, "sample_data", "attack_access.log"))
-        self.conn_edit.setText(os.path.join(ROOT, "sample_data", "attack_conn.log"))
+        p, s = self.active["samples"]
+        self.p_edit.setText(p or "")
+        if self.active["has_secondary"] and s:
+            self.s_edit.setText(s)
 
     def _run(self):
-        access = self.access_edit.text().strip() or None
-        conn = self.conn_edit.text().strip() or None
-        if not access and not conn:
+        primary = self.p_edit.text().strip() or None
+        secondary = self.s_edit.text().strip() or None if self.active["has_secondary"] else None
+        if not primary and not secondary:
             QMessageBox.warning(self, "Eksik girdi",
                                 "En az bir log dosyası seçin veya örnek veriyi yükleyin.")
             return
         try:
-            self.alarms = detector.run_detection(access, conn)
-        except Exception as e:  # dosya yok / okunamadi
+            self.alarms = self.active["run"](primary, secondary)
+        except Exception as e:
             QMessageBox.critical(self, "Hata", f"Tarama başarısız:\n{e}")
             return
-        self._fill_table()
-        self._update_stats()
+        self._fill_table(); self._update_stats()
 
     def _fill_table(self):
         self.table.setRowCount(0)
         for i, a in enumerate(self.alarms, 1):
-            r = self.table.rowCount()
-            self.table.insertRow(r)
+            r = self.table.rowCount(); self.table.insertRow(r)
             self.table.setItem(r, 0, QTableWidgetItem(str(i)))
             self.table.setItem(r, 1, QTableWidgetItem(a["timestamp"]))
-            self.table.setItem(r, 2, QTableWidgetItem(
-                RULE_LABEL.get(a["rule_name"], a["rule_name"])))
+            self.table.setItem(r, 2, QTableWidgetItem(RULE_LABEL.get(a["rule_name"], a["rule_name"])))
             self.table.setCellWidget(r, 3, sev_badge(a["severity"]))
             self.table.setItem(r, 4, QTableWidgetItem(a["source"]))
             self.table.item(r, 0).setData(Qt.UserRole, i - 1)
@@ -378,27 +343,20 @@ class NullForge(QMainWindow):
         idx = self.table.item(rows[0].row(), 0).data(Qt.UserRole)
         a = self.alarms[idx]
         bg, fg = SEV_STYLE.get(a["severity"], (PANEL2, MUTED))
-        self.d_badge.setVisible(True)
-        self.d_badge.setText(a["severity"].upper())
-        self.d_badge.setStyleSheet(
-            f"background:{bg}; color:{fg}; border-radius:6px; padding:3px 8px;"
-            f"font-size:11px; font-weight:700;")
+        self.d_badge.setVisible(True); self.d_badge.setText(a["severity"].upper())
+        self.d_badge.setStyleSheet(f"background:{bg};color:{fg};border-radius:6px;padding:3px 8px;"
+                                   f"font-size:11px;font-weight:700;")
         self.d_rule.setText(RULE_LABEL.get(a["rule_name"], a["rule_name"]))
         self.d_meta.setText(
-            f"<b>Zaman:</b> {a['timestamp']}<br>"
-            f"<b>Kaynak:</b> {a['source']}<br>"
-            f"<b>ATT&CK:</b> {a['attack_technique']}<br>"
-            f"<b>Kural adı:</b> {a['rule_name']}")
+            f"<b>Zaman:</b> {a['timestamp']}<br><b>Kaynak:</b> {a['source']}<br>"
+            f"<b>ATT&CK:</b> {a['attack_technique']}<br><b>Kural adı:</b> {a['rule_name']}")
         self.d_evidence.setPlainText(a["evidence"])
 
     def _update_stats(self):
-        from collections import Counter
         c = Counter(a["severity"] for a in self.alarms)
         self.t_total.set_value(len(self.alarms))
-        self.t_crit.set_value(c.get("critical", 0))
-        self.t_high.set_value(c.get("high", 0))
-        self.t_med.set_value(c.get("medium", 0))
-        self.t_low.set_value(c.get("low", 0))
+        self.t_crit.set_value(c.get("critical", 0)); self.t_high.set_value(c.get("high", 0))
+        self.t_med.set_value(c.get("medium", 0)); self.t_low.set_value(c.get("low", 0))
         self.t_rules.set_value(len({a["rule_name"] for a in self.alarms}))
 
     def _export(self):
@@ -406,58 +364,47 @@ class NullForge(QMainWindow):
             QMessageBox.information(self, "Boş", "Önce bir tarama çalıştırın.")
             return
         path, _ = QFileDialog.getSaveFileName(
-            self, "Alarmları kaydet", os.path.join(ROOT, "alarms.json"),
+            self, "Alarmları kaydet", os.path.join(ROOT, f"{self.active['key']}_alarms.json"),
             "JSON (*.json)")
         if path:
             with open(path, "w", encoding="utf-8") as f:
                 json.dump(self.alarms, f, ensure_ascii=False, indent=2)
             QMessageBox.information(self, "Kaydedildi", f"{len(self.alarms)} alarm yazıldı:\n{path}")
 
-    # ---- Tema (QSS) ------------------------------------------------------
-    def _qss(self) -> str:
+    def _qss(self):
         return f"""
-        QWidget {{ background:{BG}; color:{TEXT};
-                   font-family:'Segoe UI','Inter',sans-serif; font-size:13px; }}
-        #sidebar {{ background:#0a0c10; border-right:1px solid {BORDER}; }}
+        QWidget {{ background:{BG};color:{TEXT};font-family:'Segoe UI','Inter',sans-serif;font-size:13px; }}
+        #sidebar {{ background:#0a0c10;border-right:1px solid {BORDER}; }}
         #content {{ background:{BG}; }}
-        #card, #tile {{ background:{PANEL}; border:1px solid {BORDER};
-                        border-radius:12px; }}
-        QPushButton#nav, QPushButton#navActive {{
-            text-align:left; padding:10px 12px; border:none; border-radius:8px;
-            color:{MUTED}; font-size:13px; font-weight:600; }}
-        QPushButton#nav:hover {{ background:{PANEL2}; color:{TEXT}; }}
-        QPushButton#navActive {{ background:{PANEL2}; color:{ACCENT}; }}
-        QPushButton#primary {{
-            background:{ACCENT}; color:#0c0e12; border:none; border-radius:9px;
-            padding:10px 18px; font-size:14px; font-weight:800; }}
+        #card,#tile {{ background:{PANEL};border:1px solid {BORDER};border-radius:12px; }}
+        QPushButton#nav,QPushButton#navActive {{ text-align:left;padding:10px 12px;border:none;
+            border-radius:8px;color:{MUTED};font-size:13px;font-weight:600; }}
+        QPushButton#nav:hover {{ background:{PANEL2};color:{TEXT}; }}
+        QPushButton#navActive {{ background:{PANEL2};color:{ACCENT};border-left:3px solid {ACCENT}; }}
+        QPushButton#primary {{ background:{ACCENT};color:#0c0e12;border:none;border-radius:9px;
+            padding:10px 18px;font-size:14px;font-weight:800; }}
         QPushButton#primary:hover {{ background:{ACCENT2}; }}
-        QPushButton#ghost {{
-            background:{PANEL2}; color:{TEXT}; border:1px solid {BORDER};
-            border-radius:8px; padding:8px 12px; font-weight:600; }}
-        QPushButton#ghost:hover {{ border-color:{ACCENT}; color:{ACCENT}; }}
-        QLineEdit {{ background:{PANEL2}; border:1px solid {BORDER};
-                     border-radius:8px; padding:9px 10px; color:{TEXT}; }}
+        QPushButton#ghost {{ background:{PANEL2};color:{TEXT};border:1px solid {BORDER};
+            border-radius:8px;padding:8px 12px;font-weight:600; }}
+        QPushButton#ghost:hover {{ border-color:{ACCENT};color:{ACCENT}; }}
+        QLineEdit {{ background:{PANEL2};border:1px solid {BORDER};border-radius:8px;padding:9px 10px;color:{TEXT}; }}
         QLineEdit:focus {{ border-color:{ACCENT}; }}
-        QTableWidget {{ background:{PANEL}; border:none; gridline-color:{BORDER};
-                        selection-background-color:{PANEL2}; }}
-        QTableWidget::item {{ padding:7px 6px; border-bottom:1px solid #20242c; }}
-        QTableWidget::item:selected {{ background:#231a12; color:{TEXT}; }}
-        QHeaderView::section {{ background:{PANEL}; color:{MUTED}; border:none;
-            border-bottom:1px solid {BORDER}; padding:8px 6px;
-            font-weight:700; font-size:12px; }}
-        QTextEdit#evidence {{ background:{PANEL2}; border:1px solid {BORDER};
-            border-radius:8px; color:#d7deea; font-family:'Cascadia Code','Consolas',monospace;
-            font-size:12px; padding:8px; }}
-        QScrollBar:vertical {{ background:transparent; width:9px; }}
-        QScrollBar::handle:vertical {{ background:{BORDER}; border-radius:4px; }}
+        QTableWidget {{ background:{PANEL};border:none;gridline-color:{BORDER};selection-background-color:{PANEL2}; }}
+        QTableWidget::item {{ padding:7px 6px;border-bottom:1px solid #20242c; }}
+        QTableWidget::item:selected {{ background:#231a12;color:{TEXT}; }}
+        QHeaderView::section {{ background:{PANEL};color:{MUTED};border:none;border-bottom:1px solid {BORDER};
+            padding:8px 6px;font-weight:700;font-size:12px; }}
+        QTextEdit#evidence {{ background:{PANEL2};border:1px solid {BORDER};border-radius:8px;color:#d7deea;
+            font-family:'Cascadia Code','Consolas',monospace;font-size:12px;padding:8px; }}
+        QScrollBar:vertical {{ background:transparent;width:9px; }}
+        QScrollBar::handle:vertical {{ background:{BORDER};border-radius:4px; }}
         """
 
 
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName("NullForge")
-    win = NullForge()
-    win.show()
+    NullForge().show()
     sys.exit(app.exec())
 
 

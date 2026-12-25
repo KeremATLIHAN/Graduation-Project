@@ -16,6 +16,25 @@
 
 ---
 
+## 0. Kapsam — 4 olay, tek panel
+
+NullForge, yönergedeki olay kartlarından **4 tanesini** aynı tespit çerçevesinde
+kapsar. Her olayın kendi detektörü, örnek verisi ve testleri vardır; ortak
+parçalar `nfcore.py`'de toplanır (DRY). Masaüstü panelde sol bardan olay seçilir.
+
+| Olay | CVE / tür | ATT&CK | Detektör | Komut |
+|------|-----------|--------|----------|-------|
+| **Log4Shell** | CVE-2021-44228 | T1190 | `detector.py` | `python detector.py --input sample_data/attack_access.log --conn sample_data/attack_conn.log --pretty` |
+| **Equifax** | CVE-2017-5638 (Struts2) | T1190 / T1059 | `equifax_detector.py` | `python equifax_detector.py --input sample_data/equifax_requests.log --proc sample_data/equifax_proc.log --pretty` |
+| **Mirai** | IoT telnet botnet | T1110 / T1078.001 / T1105 | `mirai_detector.py` | `python mirai_detector.py --input sample_data/mirai_telnet.log --pretty` |
+| **Colonial Pipeline** | Valid Accounts / VPN | T1133 / T1078 | `colonial_detector.py` | `python colonial_detector.py --input sample_data/colonial_auth.log --pretty` |
+
+Her detektör ≥3 kural (en az 1 imza + en az 1 davranış/eşik) ve aynı 6 alanlı
+JSON alarm formatını üretir. Ayrıntı: `docs/07-ek-olaylar.md`.
+Aşağıdaki bölümler referans olay **Log4Shell**'i ayrıntılı anlatır.
+
+---
+
 ## 1. Araç ne yapar?
 
 `detector.py`, bir web sunucusunun **HTTP erişim loglarını** ve **giden
@@ -67,12 +86,13 @@ python detector.py --input sample_data\attack_access.log --out alarms.json
 ### Testler
 
 ```powershell
-python -m pytest -v          # pytest varsa
-python tests\test_detector.py  # pytest yoksa
+python -m pytest -v              # pytest varsa (tum olaylar)
+python tests\test_detector.py    # pytest yoksa: Log4Shell (9 test)
+python tests\test_events.py      # pytest yoksa: Equifax/Mirai/Colonial (7 test)
 ```
 
-Beklenen: **9/9 test geçer.** Saldırılı veri 4 kuralı da tetikler, temiz veri
-hiç alarm üretmez.
+Beklenen: **16/16 test geçer** (9 Log4Shell + 7 ek olay). Her olayda saldırılı
+veri kuralları tetikler, temiz veri hiç alarm üretmez (yanlış pozitif 0).
 
 ---
 
@@ -151,8 +171,12 @@ python nullforge_gui.py
 
 ```
 cyberlab_final/
-├── detector.py                 # tespit aracı (4 kural) — çekirdek motor
-├── nullforge_gui.py            # NullForge PySide6 masaüstü paneli
+├── detector.py                 # Log4Shell detektörü (4 kural)
+├── equifax_detector.py         # Equifax / Struts2 OGNL (3 kural)
+├── mirai_detector.py           # Mirai / telnet botnet (3 kural)
+├── colonial_detector.py        # Colonial / VPN valid accounts (3 kural)
+├── nfcore.py                   # ortak çekirdek (Alarm, yükleyici, çıktı)
+├── nullforge_gui.py            # NullForge PySide6 paneli (4 olay seçici)
 ├── requirements.txt
 ├── docker-compose.yml          # izole lab
 ├── lab/
@@ -163,7 +187,9 @@ cyberlab_final/
 ├── sample_data/
 │   ├── attack_access.log / attack_conn.log   # saldırılı veri
 │   └── clean_access.log  / clean_conn.log    # temiz veri
-├── tests/test_detector.py
+├── tests/
+│   ├── test_detector.py        # Log4Shell (9 test)
+│   └── test_events.py          # Equifax/Mirai/Colonial (7 test)
 └── docs/
     ├── 01-EkA-olay-analizi.md
     ├── 02-tasarim-ve-mimari.md
@@ -171,5 +197,6 @@ cyberlab_final/
     ├── 04-atlatma-oz-degerlendirme.md
     ├── 05-EkB-final-rapor.md
     ├── 06-sunum.md
+    ├── 07-ek-olaylar.md        # Equifax/Mirai/Colonial analizleri
     └── hoca-sorulari.md
 ```

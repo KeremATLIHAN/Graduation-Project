@@ -1,0 +1,7 @@
+# <iso_time> <src_ip> <event> <user> <pass>
+2016-09-01T08:00:00Z 203.0.113.9 LOGIN_OK netadmin S3cure!Pass2016
+2016-09-01T08:00:30Z 203.0.113.9 CMD "uptime"
+2016-09-01T08:01:00Z 203.0.113.12 LOGIN_FAIL netadmin wrongpass
+2016-09-01T08:01:10Z 203.0.113.12 LOGIN_OK netadmin S3cure!Pass2016
+2016-09-01T08:05:00Z 203.0.113.9 CMD "df -h"
+2016-09-01T09:00:00Z 198.51.100.40 LOGIN_OK operator Op3rator#2016

@@ -1,0 +1,6 @@
+# <iso_time> <parent_proc> <child_proc> "<cmdline>"
+2017-05-13T02:11:05Z java sh "/bin/sh -c whoami"
+2017-05-13T02:11:07Z java sh "/bin/sh -c cat /etc/passwd"
+2017-05-13T02:11:10Z java bash "/bin/bash -c id"
+2017-05-13T02:12:30Z java java "GC task thread"
+2017-05-13T02:13:00Z cron sh "/bin/sh /opt/backup.sh"
