@@ -414,7 +414,14 @@ def main(argv: Optional[list[str]] = None) -> int:
     if not args.input and not args.conn:
         p.error("en az bir veri kaynagi verin: --input ve/veya --conn")
 
-    alarms = run_detection(args.input, args.conn, args.threshold, args.window)
+    try:
+        alarms = run_detection(args.input, args.conn, args.threshold, args.window)
+    except FileNotFoundError as e:
+        print(f"[hata] dosya bulunamadi: {e.filename}", file=sys.stderr)
+        return 2
+    except (ValueError, OSError) as e:
+        print(f"[hata] girdi okunamadi/gecersiz: {e}", file=sys.stderr)
+        return 2
 
     if args.out:
         with open(args.out, "w", encoding="utf-8") as f:

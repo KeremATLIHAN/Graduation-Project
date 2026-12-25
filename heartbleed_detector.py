@@ -197,7 +197,7 @@ def main(argv=None):
     p.add_argument("--out", "-o")
     p.add_argument("--pretty", action="store_true")
     a = p.parse_args(argv)
-    alarms = run_detection(a.input)
+    alarms = nfcore.run_or_exit(lambda: run_detection(a.input))
     if a.out:
         nfcore.write_json(alarms, a.out)
     nfcore.print_pretty(alarms) if a.pretty else nfcore.jsonl(alarms)

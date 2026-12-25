@@ -167,7 +167,7 @@ def main(argv=None):
     a = p.parse_args(argv)
     if not a.input and not a.proc:
         p.error("en az bir kaynak: --input ve/veya --proc")
-    alarms = run_detection(a.input, a.proc)
+    alarms = nfcore.run_or_exit(lambda: run_detection(a.input, a.proc))
     if a.out:
         nfcore.write_json(alarms, a.out)
     nfcore.print_pretty(alarms) if a.pretty else nfcore.jsonl(alarms)

@@ -13,6 +13,7 @@ attack_technique, severity, evidence.
 from __future__ import annotations
 
 import json
+import sys
 from dataclasses import dataclass, asdict
 from typing import Callable, Optional
 
@@ -65,3 +66,17 @@ def write_json(alarms: list[dict], path: str) -> None:
 def jsonl(alarms: list[dict]) -> None:
     for a in alarms:
         print(json.dumps(a, ensure_ascii=False))
+
+
+def run_or_exit(fn: Callable[[], list]) -> list:
+    """Tarama fonksiyonunu calistirir; girdi hatalarini traceback yerine
+    kisa, okunabilir bir mesaja cevirip 2 koduyla cikar (CLI dostlugu)."""
+    try:
+        return fn()
+    except FileNotFoundError as e:
+        print(f"[hata] dosya bulunamadi: {e.filename}", file=sys.stderr)
+    except IsADirectoryError as e:
+        print(f"[hata] bu bir klasor, dosya degil: {e.filename}", file=sys.stderr)
+    except (ValueError, OSError) as e:
+        print(f"[hata] girdi okunamadi/gecersiz: {e}", file=sys.stderr)
+    raise SystemExit(2)
