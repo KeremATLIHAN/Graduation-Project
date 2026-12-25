@@ -95,6 +95,56 @@ RULE_LABEL = {
     # Colonial
     "failed_then_success": "Başarısız→Başarılı", "offhours_or_foreign": "Gece/Ofis Dışı",
     "dormant_account_active": "Atıl Hesap Aktif",
+    # Heartbleed
+    "oversized_heartbeat": "Aşırı Boy Heartbeat", "heartbeat_flood": "Heartbeat Seli",
+    "pre_handshake_heartbeat": "El Sıkışma Öncesi Heartbeat",
+}
+
+# ATT&CK teknik kimliği -> okunabilir ad
+TECH_NAMES = {
+    "T1190": "Exploit Public-Facing Application",
+    "T1059": "Command and Scripting Interpreter",
+    "T1110": "Brute Force",
+    "T1078": "Valid Accounts",
+    "T1078.001": "Default Accounts",
+    "T1105": "Ingress Tool Transfer",
+    "T1133": "External Remote Services",
+}
+
+# Her kural için: ne yakalar + önerilen aksiyon (müdahale)
+RULE_INFO = {
+    "jndi_signature": ("HTTP alanlarında açık ${jndi:...} kalıbı — Log4Shell sömürü denemesi.",
+                       "Kaynak IP'yi engelle; Log4j'yi yamalı sürüme güncelle / formatMsgNoLookups=true."),
+    "jndi_obfuscation": ("Gizlenmiş/encode edilmiş JNDI (lookup/URL-encode) — imza atlatma denemesi.",
+                         "Gizleme çözülerek yakalandı; kaynağı engelle, WAF kurallarını bu varyantlarla güncelle."),
+    "jndi_burst": ("Tek IP'den kısa sürede çok sayıda JNDI isteği — otomatik tarama.",
+                   "IP'yi hız-sınırla/engelle; taramanın başka hedef bulup bulmadığını araştır."),
+    "outbound_ldap_rmi": ("Uygulama sürecinden dışarı LDAP/RMI bağlantısı — sömürü BAŞARILI (callback).",
+                          "Sunucuyu izole et; giden bağlantıları yalnızca DB/cache ile sınırla; olayı incele."),
+    "ognl_signature": ("Content-Type başlığında OGNL ifadesi — Struts2 (CVE-2017-5638) sömürüsü.",
+                       "Struts'u güncelle; kaynağı engelle; sunucuda komut çalışıp çalışmadığını kontrol et."),
+    "ognl_scan": ("Tek IP'den kısa sürede çok OGNL isteği — tarama/kaba deneme.",
+                  "IP'yi engelle; başarılı sömürü izi (süreç komutu) olup olmadığını kontrol et."),
+    "web_process_exec": ("Web sürecinden (java/tomcat) shell/komut başlatıldı — RCE kanıtı.",
+                         "Sunucuyu izole et; adli inceleme başlat; kalıcılık ve yanal hareketi ara."),
+    "default_creds": ("Bilinen varsayılan kullanıcı/parola denemesi (Mirai cred tablosu).",
+                      "Varsayılan parolaları zorunlu değiştir; telnet'i kapat; cihaz envanterini gözden geçir."),
+    "telnet_bruteforce": ("Tek IP'den kısa sürede çok başarısız telnet girişi — brute force.",
+                          "IP'yi engelle; telnet yerine SSH+anahtar; hesap kilitleme politikası uygula."),
+    "post_login_download": ("Başarılı giriş sonrası indirme/çalıştırma komutu — bulaşma aşaması.",
+                            "Cihazı ağdan ayır; indirilen dosyayı analiz et; yeniden görüntüle (reflash)."),
+    "failed_then_success": ("Ardışık başarısızlık sonrası başarılı giriş — kimlik tahmini başarılı.",
+                            "Hesabı askıya al, parolayı sıfırla; MFA zorunlu kıl; oturumu sonlandır."),
+    "offhours_or_foreign": ("Gece saati veya ofis dışı IP'den başarılı giriş — alışılmadık erişim.",
+                            "Kullanıcıyla doğrula; şüpheliyse oturumu kapat; coğrafi/saat kuralı ekle."),
+    "dormant_account_active": ("Uzun süredir atıl hesabın aniden aktifleşmesi.",
+                               "Hesabı devre dışı bırak; sahipliğini doğrula; atıl hesapları kapat."),
+    "oversized_heartbeat": ("Heartbeat'te bildirilen uzunluk > gerçek yük — Heartbleed bellek sızıntısı.",
+                            "OpenSSL'i yamalı sürüme güncelle; sızmış olabilecek anahtar/çerezleri yenile."),
+    "heartbeat_flood": ("Tek akıştan kısa sürede çok heartbeat — veri çekme girişimi.",
+                        "Kaynağı engelle; heartbeat hız-sınırı uygula; OpenSSL'i güncelle."),
+    "pre_handshake_heartbeat": ("El sıkışma tamamlanmadan heartbeat — anormal/tarama davranışı.",
+                                "Kaynağı engelle; sunucunun yamalı olduğunu doğrula."),
 }
 
 
@@ -268,6 +318,21 @@ class NullForge(QMainWindow):
         self.d_meta = QLabel("Bir bulgu seçin.")
         self.d_meta.setStyleSheet(f"color:{MUTED};font-size:12px;"); self.d_meta.setWordWrap(True)
         lay.addWidget(self.d_meta)
+
+        dh = QLabel("Açıklama")
+        dh.setStyleSheet(f"color:{MUTED};font-size:12px;font-weight:700;margin-top:6px;")
+        lay.addWidget(dh)
+        self.d_desc = QLabel("—")
+        self.d_desc.setStyleSheet(f"color:{TEXT};font-size:12px;"); self.d_desc.setWordWrap(True)
+        lay.addWidget(self.d_desc)
+
+        ah = QLabel("Önerilen aksiyon")
+        ah.setStyleSheet(f"color:{MUTED};font-size:12px;font-weight:700;margin-top:6px;")
+        lay.addWidget(ah)
+        self.d_action = QLabel("—")
+        self.d_action.setStyleSheet(f"color:{ACCENT2};font-size:12px;"); self.d_action.setWordWrap(True)
+        lay.addWidget(self.d_action)
+
         ev = QLabel("Kanıt (ham kayıt)")
         ev.setStyleSheet(f"color:{MUTED};font-size:12px;font-weight:700;margin-top:6px;")
         lay.addWidget(ev)
@@ -299,6 +364,7 @@ class NullForge(QMainWindow):
         self.find_head.setText("🐞  Bulgular (0)")
         self.d_badge.setVisible(False); self.d_rule.setText("—")
         self.d_meta.setText("Bir bulgu seçin."); self.d_evidence.clear()
+        self.d_desc.setText("—"); self.d_action.setText("—")
         self._update_stats()
 
     # ---- Islevler --------------------------------------------------------
@@ -353,9 +419,15 @@ class NullForge(QMainWindow):
         self.d_badge.setStyleSheet(f"background:{bg};color:{fg};border-radius:6px;padding:3px 8px;"
                                    f"font-size:11px;font-weight:700;")
         self.d_rule.setText(RULE_LABEL.get(a["rule_name"], a["rule_name"]))
+        tech = a["attack_technique"]
+        tech_full = f"{tech} — {TECH_NAMES[tech]}" if tech in TECH_NAMES else tech
         self.d_meta.setText(
+            f"<b>Önem:</b> {a['severity'].upper()}<br>"
             f"<b>Zaman:</b> {a['timestamp']}<br><b>Kaynak:</b> {a['source']}<br>"
-            f"<b>ATT&CK:</b> {a['attack_technique']}<br><b>Kural adı:</b> {a['rule_name']}")
+            f"<b>ATT&CK:</b> {tech_full}<br><b>Kural adı:</b> {a['rule_name']}")
+        desc, action = RULE_INFO.get(a["rule_name"], ("—", "—"))
+        self.d_desc.setText(desc)
+        self.d_action.setText("→ " + action)
         self.d_evidence.setPlainText(a["evidence"])
 
     def _update_stats(self):
