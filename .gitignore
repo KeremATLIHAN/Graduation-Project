@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# Lab ciktilari (uretilen loglar depoda tutulmaz; ornekleri sample_data'da)
+lab/out/
+alarms.json
+*.pcap
+
+# Editor
+.vscode/
+.idea/

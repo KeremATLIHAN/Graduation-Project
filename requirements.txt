@@ -1,0 +1,8 @@
+# Tespit aracinin CEKIRDEGI (detector.py) yalnizca Python STANDART
+# kutuphanesini kullanir; komut satirindan calistirmak icin ek paket GEREKMEZ.
+
+# Testler icin:
+pytest>=7.0
+
+# NullForge masaustu arayuzu (nullforge_gui.py) icin:
+PySide6>=6.5

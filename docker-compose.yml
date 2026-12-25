@@ -1,0 +1,49 @@
+# =============================================================================
+# Log4Shell izole laboratuvari (CVE-2021-44228)
+# -----------------------------------------------------------------------------
+# AMAC : Zafiyeti GUVENLI ve IZOLE bir ortamda yeniden uretip tespit aracini
+#        gercek loglarla beslemek. Gercek zararli yazilim YOK; LDAP sunucusu
+#        yalnizca gelen baglantiyi KAYDEDER, payload servis etmez.
+#
+# IZOLASYON:
+#   * Tum servisler 'labnet' adli ic agda calisir.
+#   * labnet "internal: true" -> konteynerlerin internete cikisi KAPALI.
+#   * Imajlari once cekin (internet aciksa), sonra lab'i ayaga kaldirin:
+#       docker compose pull
+#       docker compose up -d
+#
+# KIRMIZI CIZGI (yonerge): Yalnizca bu lab ici hedeflere saldirilir.
+#                          Gercek sistem/kurum agi/internet HEDEF ALINMAZ.
+# =============================================================================
+
+services:
+
+  # 1) Zafiyetli uygulama — bilinen, acik kaynak Log4Shell demo uygulamasi.
+  #    X-Api-Version basligini Log4j ile loglar; o baslik ${jndi:...} tasirsa
+  #    uygulama disari LDAP cagrisi yapmaya calisir.
+  vulnerable-app:
+    image: ghcr.io/christophetd/log4shell-vulnerable-app:latest
+    container_name: lab-vuln-app
+    ports:
+      - "127.0.0.1:8080:8080"   # yalnizca localhost'a acilir
+    networks:
+      - labnet
+
+  # 2) Sahte LDAP "dinleyici" — SALDIRGAN TARAFI DEGIL, GOZLEMCI.
+  #    Gelen baglantiyi conn.log formatinda kaydeder; kod/payload servis etmez.
+  fake-ldap:
+    build: ./lab
+    container_name: lab-fake-ldap
+    networks:
+      labnet:
+        ipv4_address: 172.28.0.9
+    volumes:
+      - ./lab/out:/out          # uretilen conn.log buraya dusr
+
+networks:
+  labnet:
+    driver: bridge
+    internal: true              # <-- internete cikis KAPALI (izolasyon)
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24

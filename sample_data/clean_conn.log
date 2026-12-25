@@ -1,0 +1,7 @@
+# Giden baglanti kaydi: <iso_time> <proc> <src_ip> <dst_ip> <dst_port> <proto>
+# Normal calisma: uygulama yalnizca kendi veritabanina/cache'ine baglanir.
+2021-12-11T09:10:00Z java 172.20.0.2 172.20.0.3 5432 TCP
+2021-12-11T09:10:05Z java 172.20.0.2 172.20.0.4 6379 TCP
+2021-12-11T09:11:00Z java 172.20.0.2 172.20.0.3 5432 TCP
+2021-12-11T09:12:00Z java 172.20.0.2 172.20.0.5 443 TCP
+2021-12-11T09:13:00Z java 172.20.0.2 172.20.0.3 5432 TCP

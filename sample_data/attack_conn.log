@@ -1,0 +1,8 @@
+# Giden baglanti kaydi: <iso_time> <proc> <src_ip> <dst_ip> <dst_port> <proto>
+# (lab'daki fake_ldap_listener.py veya tcpdump/conntrack ciktisindan uretilir)
+2021-12-10T13:45:30Z java 172.20.0.2 203.0.113.10 443 TCP
+2021-12-10T13:45:31Z java 172.20.0.2 45.155.205.233 1389 TCP
+2021-12-10T13:45:32Z java 172.20.0.2 45.155.205.233 1099 TCP
+2021-12-10T13:46:02Z java 172.20.0.2 185.220.101.5 1389 TCP
+2021-12-10T13:47:11Z java 172.20.0.2 91.240.118.172 1389 TCP
+2021-12-10T13:50:00Z java 172.20.0.2 172.20.0.3 5432 TCP
