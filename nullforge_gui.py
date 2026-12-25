@@ -42,6 +42,7 @@ import detector            # Log4Shell
 import equifax_detector
 import mirai_detector
 import colonial_detector
+import heartbleed_detector
 
 SD = os.path.join(ROOT, "sample_data")
 
@@ -67,6 +68,11 @@ EVENTS = [
      "primary_label": "VPN/SSH auth logu", "secondary_label": "",
      "has_secondary": False,
      "samples": (os.path.join(SD, "colonial_auth.log"), None)},
+    {"key": "heartbleed", "name": "Heartbleed (TLS)", "cve": "CVE-2014-0160",
+     "technique": "T1190", "run": heartbleed_detector.run_detection,
+     "primary_label": "pcap dosyası (.pcap)", "secondary_label": "",
+     "has_secondary": False,
+     "samples": (os.path.join(SD, "heartbleed_attack.pcap"), None)},
 ]
 
 # Tema
@@ -298,7 +304,7 @@ class NullForge(QMainWindow):
     # ---- Islevler --------------------------------------------------------
     def _pick(self, edit):
         path, _ = QFileDialog.getOpenFileName(
-            self, "Log dosyası seç", SD, "Log/Metin (*.log *.txt);;Tümü (*.*)")
+            self, "Dosya seç", SD, "Log/Metin/Pcap (*.log *.txt *.pcap);;Tümü (*.*)")
         if path:
             edit.setText(path)
 

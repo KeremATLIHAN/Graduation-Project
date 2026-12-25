@@ -18,9 +18,10 @@
 
 ## 0. Kapsam — 4 olay, tek panel
 
-NullForge, yönergedeki olay kartlarından **4 tanesini** aynı tespit çerçevesinde
-kapsar. Her olayın kendi detektörü, örnek verisi ve testleri vardır; ortak
-parçalar `nfcore.py`'de toplanır (DRY). Masaüstü panelde sol bardan olay seçilir.
+NullForge, yönergedeki olay kartlarının **beşini de** (tümünü) aynı tespit
+çerçevesinde kapsar. Her olayın kendi detektörü, örnek verisi ve testleri vardır;
+ortak parçalar `nfcore.py`'de toplanır (DRY). Masaüstü panelde sol bardan olay
+seçilir.
 
 | Olay | CVE / tür | ATT&CK | Detektör | Komut |
 |------|-----------|--------|----------|-------|
@@ -28,6 +29,12 @@ parçalar `nfcore.py`'de toplanır (DRY). Masaüstü panelde sol bardan olay se�
 | **Equifax** | CVE-2017-5638 (Struts2) | T1190 / T1059 | `equifax_detector.py` | `python equifax_detector.py --input sample_data/equifax_requests.log --proc sample_data/equifax_proc.log --pretty` |
 | **Mirai** | IoT telnet botnet | T1110 / T1078.001 / T1105 | `mirai_detector.py` | `python mirai_detector.py --input sample_data/mirai_telnet.log --pretty` |
 | **Colonial Pipeline** | Valid Accounts / VPN | T1133 / T1078 | `colonial_detector.py` | `python colonial_detector.py --input sample_data/colonial_auth.log --pretty` |
+| **Heartbleed** | CVE-2014-0160 (pcap) | T1190 | `heartbleed_detector.py` | `python heartbleed_detector.py --input sample_data/heartbleed_attack.pcap --pretty` |
+
+> **Heartbleed** kartın "zor" olanıdır: ek kütüphane olmadan **saf Python ile
+> pcap/TLS paket ayrıştırması** yapar (Ethernet→IP→TCP→TLS→Heartbeat) ve
+> "bildirilen yük uzunluğu > gerçek yük" anomalisini yakalar. Örnek pcap'ler
+> `lab/make_heartbleed_pcap.py` ile üretilir.
 
 Her detektör ≥3 kural (en az 1 imza + en az 1 davranış/eşik) ve aynı 6 alanlı
 JSON alarm formatını üretir. Ayrıntı: `docs/07-ek-olaylar.md`.
@@ -91,7 +98,7 @@ python tests\test_detector.py    # pytest yoksa: Log4Shell (9 test)
 python tests\test_events.py      # pytest yoksa: Equifax/Mirai/Colonial (7 test)
 ```
 
-Beklenen: **16/16 test geçer** (9 Log4Shell + 7 ek olay). Her olayda saldırılı
+Beklenen: **18/18 test geçer** (9 Log4Shell + 9 ek olay). Her olayda saldırılı
 veri kuralları tetikler, temiz veri hiç alarm üretmez (yanlış pozitif 0).
 
 ---
@@ -175,6 +182,7 @@ cyberlab_final/
 ├── equifax_detector.py         # Equifax / Struts2 OGNL (3 kural)
 ├── mirai_detector.py           # Mirai / telnet botnet (3 kural)
 ├── colonial_detector.py        # Colonial / VPN valid accounts (3 kural)
+├── heartbleed_detector.py      # Heartbleed / TLS pcap (3 kural, saf Python)
 ├── nfcore.py                   # ortak çekirdek (Alarm, yükleyici, çıktı)
 ├── nullforge_gui.py            # NullForge PySide6 paneli (4 olay seçici)
 ├── requirements.txt
@@ -183,10 +191,12 @@ cyberlab_final/
 │   ├── Dockerfile
 │   ├── fake_ldap_listener.py   # pasif LDAP/RMI gözlemcisi
 │   ├── attack_replay.ps1 / .sh # izole hedefte saldırı replay
+│   ├── make_heartbleed_pcap.py # örnek .pcap üretici (saf Python)
 │   └── out/                    # üretilen conn.log (git'e girmez)
-├── sample_data/
-│   ├── attack_access.log / attack_conn.log   # saldırılı veri
-│   └── clean_access.log  / clean_conn.log    # temiz veri
+├── sample_data/                # her olay için saldırılı + temiz veri
+│   ├── attack_access.log / attack_conn.log + clean_*  (Log4Shell)
+│   ├── equifax_*  ·  mirai_*  ·  colonial_*            (log tabanlı)
+│   └── heartbleed_attack.pcap / heartbleed_clean.pcap  (pcap)
 ├── tests/
 │   ├── test_detector.py        # Log4Shell (9 test)
 │   └── test_events.py          # Equifax/Mirai/Colonial (7 test)

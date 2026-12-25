@@ -81,7 +81,40 @@ zorunluluğu + atıl hesapları kapatma + coğrafi/saat tabanlı erişim kuralla
 
 ---
 
-> **Not (bu olaylarda imza/davranış dengesi):** Equifax imza ağırlıklı (OGNL
-> deseni nettir); Mirai ve Colonial davranış/eşik ağırlıklıdır çünkü "geçerli
-> kimlikle giriş" tek bir satırda kötü görünmez — ancak bağlam (hız, saat, hesap
-> geçmişi) içinde kötüdür. Bu, neden tek tip kural yetmediğinin güzel bir örneği.
+---
+
+## 4. Heartbleed — OpenSSL TLS Heartbeat (CVE-2014-0160)
+
+**Ne oldu?** OpenSSL'in TLS heartbeat uzantısındaki sınır denetimi hatası:
+heartbeat isteğinde **bildirilen yük uzunluğu**, pakette **gerçekten gönderilen
+yükten** büyük olabiliyordu. Zafiyetli sunucu farkı kendi belleğinden okuyup
+geri yolluyordu (oturum çerezleri, özel anahtar parça parça sızabiliyordu).
+
+**ATT&CK:** T1190 (Exploit Public-Facing Application).
+
+**Veri kaynağı:** `.pcap` (ağ yakalaması). Bu olay kartın "zor" olanıdır çünkü
+log değil **paket** analizi gerektirir. Detektör, ek kütüphane olmadan **saf
+Python** ile pcap'i çözer: Ethernet → IPv4 → TCP → TLS kayıt → Heartbeat mesajı.
+
+| Kural | Tür | ATT&CK | Yakalar |
+|-------|-----|--------|---------|
+| `oversized_heartbeat` | Anomali/imza | T1190 | bildirilen_uzunluk > pakette gerçek yük (sızıntı) |
+| `heartbeat_flood` | Eşik | T1190 | tek akıştan kısa sürede çok heartbeat (el sıkışma sonrası) |
+| `pre_handshake_heartbeat` | Davranış | T1190 | el sıkışma tamamlanmadan gelen heartbeat |
+
+**Örnek pcap üret:** `python lab/make_heartbleed_pcap.py`
+**Çalıştır:** `python heartbleed_detector.py --input sample_data/heartbleed_attack.pcap --pretty`
+**Sonuç:** saldırılı → 7 alarm (3 kural), temiz → 0.
+
+**"O gün orada olsaydım":** Bildirilen uzunluğun gerçek yükü aştığı ilk
+heartbeat'te alarm verir, sunucu belleği sızmadan keserdim. Kalıcı önlem:
+OpenSSL güncelleme (yamalı sürüm) + sızmış olabilecek anahtar/çerezleri
+yenileme (anahtar rotasyonu).
+
+---
+
+> **Not (imza/davranış dengesi):** Equifax ve Heartbleed imza/anomali ağırlıklıdır
+> (OGNL deseni ve "bildirilen > gerçek" nettir); Mirai ve Colonial davranış/eşik
+> ağırlıklıdır çünkü "geçerli kimlikle giriş" tek bir satırda kötü görünmez —
+> ancak bağlam (hız, saat, hesap geçmişi) içinde kötüdür. Bu, neden tek tip
+> kuralın yetmediğinin güzel bir örneğidir.

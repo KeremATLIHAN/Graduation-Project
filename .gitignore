@@ -9,6 +9,7 @@ venv/
 lab/out/
 alarms.json
 *.pcap
+!sample_data/*.pcap
 
 # Editor
 .vscode/

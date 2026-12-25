@@ -17,6 +17,10 @@ SD = os.path.join(ROOT, "sample_data")
 import equifax_detector
 import mirai_detector
 import colonial_detector
+import heartbleed_detector
+
+sys.path.insert(0, os.path.join(ROOT, "lab"))
+import make_heartbleed_pcap
 
 REQUIRED = {"timestamp", "source", "rule_name", "attack_technique", "severity", "evidence"}
 
@@ -75,6 +79,24 @@ def test_colonial_clean():
     assert a == [], f"temiz veride alarm: {a}"
 
 
+# --- Heartbleed (pcap) ------------------------------------------------------
+
+def test_heartbleed_attack(tmp_path):
+    pcap = str(tmp_path / "atk.pcap")
+    make_heartbleed_pcap.build_attack(pcap)
+    a = heartbleed_detector.run_detection(pcap)
+    r = _rules(a)
+    assert {"oversized_heartbeat", "heartbeat_flood", "pre_handshake_heartbeat"} <= r
+    _check_fields(a)
+
+
+def test_heartbleed_clean(tmp_path):
+    pcap = str(tmp_path / "clean.pcap")
+    make_heartbleed_pcap.build_clean(pcap)
+    a = heartbleed_detector.run_detection(pcap)
+    assert a == [], f"temiz pcap'te alarm: {a}"
+
+
 def test_all_techniques_present():
     """Her olay en az bir ATT&CK teknigi uretmeli."""
     for mod, args in [
@@ -88,12 +110,20 @@ def test_all_techniques_present():
 
 
 if __name__ == "__main__":
+    import inspect
+    import tempfile
+    from pathlib import Path
     funcs = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0
-    for fn in funcs:
-        try:
-            fn(); print(f"  PASS  {fn.__name__}")
-        except AssertionError as e:
-            failed += 1; print(f"  FAIL  {fn.__name__}: {e}")
+    with tempfile.TemporaryDirectory() as td:
+        for fn in funcs:
+            try:
+                if "tmp_path" in inspect.signature(fn).parameters:
+                    fn(Path(td))          # pytest tmp_path yerine gecici klasor
+                else:
+                    fn()
+                print(f"  PASS  {fn.__name__}")
+            except AssertionError as e:
+                failed += 1; print(f"  FAIL  {fn.__name__}: {e}")
     print(f"\n{len(funcs) - failed}/{len(funcs)} test gecti.")
     sys.exit(1 if failed else 0)
